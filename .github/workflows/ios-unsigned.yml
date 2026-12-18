@@ -62,6 +62,7 @@ jobs:
             ));
             const index = "ios-build/www/index.html";
             let html = fs.readFileSync(index, "utf8");
+            fs.copyFileSync("ios/ios-app-fixes.js", "ios-build/www/mdz-ios-app-fixes.js");
             const jquery = `<script src="jquery-3.4.1.min.js"></script>`;
             if (!html.includes(jquery)) throw new Error("Could not find the game script insertion point");
             const viewport = html.match(/<meta name="viewport" content="([^"]+)"\s*\/?>/i);
@@ -69,6 +70,9 @@ jobs:
             if (!viewport[1].includes("viewport-fit=")) {
               html = html.replace(viewport[0], viewport[0].replace(viewport[1], `${viewport[1]}, viewport-fit=cover`));
             }
+            const backup = `<script src="mdz_backup.js"></script>`;
+            if (!html.includes(backup)) throw new Error("Could not find the game backup script insertion point");
+            html = html.replace(backup, `${backup}\n<script src="mdz-ios-app-fixes.js"></script>`);
             html = html.replace(jquery, `${jquery}\n<script src="cordova.js"></script>`);
             fs.writeFileSync(index, html);
           '
@@ -104,6 +108,11 @@ jobs:
             echo "Xcode did not produce an iOS app"
             exit 1
           fi
+          PLIST="$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :UIStatusBarHidden true' "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c 'Add :UIStatusBarHidden bool true' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Set :UIViewControllerBasedStatusBarAppearance false' "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c 'Add :UIViewControllerBasedStatusBarAppearance bool false' "$PLIST"
           mkdir -p "$RUNNER_TEMP/unsigned-ipa/Payload"
           ditto "$APP" "$RUNNER_TEMP/unsigned-ipa/Payload/$(basename "$APP")"
           (cd "$RUNNER_TEMP/unsigned-ipa" && /usr/bin/zip -qr "$GITHUB_WORKSPACE/mdz-reimagined-unsigned.ipa" Payload)
