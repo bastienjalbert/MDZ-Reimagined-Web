@@ -1,0 +1,95 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: Bundle identifier to use when you sign the app
+        required: true
+        default: com.bastienjalbert.mdzreimaginedweb
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the released web game
+        run: node tools/check-www.cjs check www www-manifest.json
+      - name: Validate bundle identifier
+        env:
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: |
+          if [[ ! "$BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then
+            echo "Invalid bundle identifier: $BUNDLE_ID"
+            exit 1
+          fi
+      - name: Install Cordova build tools
+        run: |
+          npm install --global cordova@12.0.0
+          cordova create ios-build com.bastienjalbert.mdzreimaginedweb "MDZ+ Reimagined"
+      - name: Stage the web game for iOS
+        env:
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: |
+          cp -R www/. ios-build/www/
+          cp ios/config.xml ios-build/config.xml
+          node -e '
+            const fs = require("node:fs");
+            const config = "ios-build/config.xml";
+            fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace(
+              "com.bastienjalbert.mdzreimaginedweb", process.env.BUNDLE_ID
+            ));
+            const index = "ios-build/www/index.html";
+            const html = fs.readFileSync(index, "utf8");
+            const jquery = `<script src="jquery-3.4.1.min.js"></script>`;
+            if (!html.includes(jquery)) throw new Error("Could not find the game script insertion point");
+            fs.writeFileSync(index, html.replace(jquery, `${jquery}\n<script src="cordova.js"></script>`));
+          '
+      - name: Add iOS platform
+        working-directory: ios-build
+        run: cordova platform add ios@7.1.1
+      - name: Build unsigned app and package IPA
+        run: |
+          PROJECT="$(find ios-build/platforms/ios -maxdepth 1 -name '*.xcodeproj' -print -quit)"
+          if [[ -z "$PROJECT" ]]; then
+            echo "Cordova did not generate an Xcode project"
+            exit 1
+          fi
+          xcodebuild -list -json -project "$PROJECT" > "$RUNNER_TEMP/xcode-project.json"
+          SCHEME="$(node -e '
+            const p = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            const scheme = p.project.schemes.find(s => !s.endsWith("Tests"));
+            if (!scheme) throw new Error("No app scheme found in the Xcode project");
+            process.stdout.write(scheme);
+          ' "$RUNNER_TEMP/xcode-project.json")"
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          APP="$(find "$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)"
+          if [[ -z "$APP" ]]; then
+            echo "Xcode did not produce an iOS app"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/unsigned-ipa/Payload"
+          ditto "$APP" "$RUNNER_TEMP/unsigned-ipa/Payload/$(basename "$APP")"
+          (cd "$RUNNER_TEMP/unsigned-ipa" && /usr/bin/zip -qr "$GITHUB_WORKSPACE/mdz-reimagined-unsigned.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdz-reimagined-unsigned-ipa
+          path: mdz-reimagined-unsigned.ipa
+          if-no-files-found: error

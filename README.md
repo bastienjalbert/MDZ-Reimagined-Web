@@ -28,6 +28,10 @@ Multiplayer servers run an anti-cheat that compares every player's game files wi
 
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) checks `www/` against the manifest, then publishes it to GitHub Pages unchanged.
 
+## Building an iOS IPA
+
+Run [Build unsigned iOS IPA](.github/workflows/ios-unsigned.yml) from the Actions tab. Enter the bundle identifier you will use for signing. The workflow packages the unchanged web game in a Cordova iOS shell and uploads `mdz-reimagined-unsigned.ipa` as an artifact. It is unsigned and cannot be installed until you sign it with your Apple development certificate and a matching provisioning profile.
+
 ## Updating to a new game version
 
 1. Replace `www/` with the new public build's `www`, unchanged.
