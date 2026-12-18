@@ -14,13 +14,27 @@ permissions:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Select Xcode 26 and verify iOS SDK
+        run: |
+          XCODE_APP="$(python3 -c 'from pathlib import Path; import re; apps=list(Path("/Applications").glob("Xcode_26*.app")); apps.sort(key=lambda p: tuple(map(int, re.findall(r"[0-9]+", p.name)))); print(apps[-1] if apps else "")')"
+          if [[ -z "$XCODE_APP" ]]; then
+            echo "No Xcode 26 installation is available on this runner"
+            exit 1
+          fi
+          sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          if ! xcodebuild -showsdks | grep -q 'iphoneos26'; then
+            echo "The selected Xcode does not include an iOS 26 SDK"
+            exit 1
+          fi
+          xcodebuild -showsdks | grep 'iphoneos26'
       - name: Verify the released web game
         run: node tools/check-www.cjs check www www-manifest.json
       - name: Validate bundle identifier
