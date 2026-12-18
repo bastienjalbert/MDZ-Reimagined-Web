@@ -14,13 +14,26 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify Xcode 27 and iOS 27 SDK
+        run: |
+          XCODE_VERSION="$(xcodebuild -version)"
+          echo "$XCODE_VERSION"
+          if ! grep -Eq '^Xcode 27([.]|$)' <<< "$XCODE_VERSION"; then
+            echo "This build requires Xcode 27"
+            exit 1
+          fi
+          if ! xcodebuild -showsdks | grep -q 'iphoneos27'; then
+            echo "Xcode 27 must include the iOS 27 SDK"
+            exit 1
+          fi
+          xcodebuild -showsdks | grep 'iphoneos27'
       - name: Verify the released web game
         run: node tools/check-www.cjs check www www-manifest.json
       - name: Validate bundle identifier
@@ -33,7 +46,7 @@ jobs:
           fi
       - name: Install Cordova build tools
         run: |
-          npm install --global cordova@12.0.0
+          npm install --global cordova@13.0.0
           cordova create ios-build com.bastienjalbert.mdzreimaginedweb "MDZ+ Reimagined"
       - name: Stage the web game for iOS
         env:
@@ -48,14 +61,24 @@ jobs:
               "com.bastienjalbert.mdzreimaginedweb", process.env.BUNDLE_ID
             ));
             const index = "ios-build/www/index.html";
-            const html = fs.readFileSync(index, "utf8");
+            let html = fs.readFileSync(index, "utf8");
+            fs.copyFileSync("ios/ios-app-fixes.js", "ios-build/www/mdz-ios-app-fixes.js");
             const jquery = `<script src="jquery-3.4.1.min.js"></script>`;
             if (!html.includes(jquery)) throw new Error("Could not find the game script insertion point");
-            fs.writeFileSync(index, html.replace(jquery, `${jquery}\n<script src="cordova.js"></script>`));
+            const viewport = html.match(/<meta name="viewport" content="([^"]+)"\s*\/?>/i);
+            if (!viewport) throw new Error("Could not find the game viewport configuration");
+            if (!viewport[1].includes("viewport-fit=")) {
+              html = html.replace(viewport[0], viewport[0].replace(viewport[1], `${viewport[1]}, viewport-fit=cover`));
+            }
+            const backup = `<script src="mdz_backup.js"></script>`;
+            if (!html.includes(backup)) throw new Error("Could not find the game backup script insertion point");
+            html = html.replace(backup, `${backup}\n<script src="mdz-ios-app-fixes.js"></script>`);
+            html = html.replace(jquery, `${jquery}\n<script src="cordova.js"></script>`);
+            fs.writeFileSync(index, html);
           '
       - name: Add iOS platform
         working-directory: ios-build
-        run: cordova platform add ios@7.1.1
+        run: cordova platform add ios@8.2.0
       - name: Build unsigned app and package IPA
         run: |
           PROJECT="$(find ios-build/platforms/ios -maxdepth 1 -name '*.xcodeproj' -print -quit)"
@@ -85,6 +108,11 @@ jobs:
             echo "Xcode did not produce an iOS app"
             exit 1
           fi
+          PLIST="$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :UIStatusBarHidden true' "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c 'Add :UIStatusBarHidden bool true' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Set :UIViewControllerBasedStatusBarAppearance false' "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c 'Add :UIViewControllerBasedStatusBarAppearance bool false' "$PLIST"
           mkdir -p "$RUNNER_TEMP/unsigned-ipa/Payload"
           ditto "$APP" "$RUNNER_TEMP/unsigned-ipa/Payload/$(basename "$APP")"
           (cd "$RUNNER_TEMP/unsigned-ipa" && /usr/bin/zip -qr "$GITHUB_WORKSPACE/mdz-reimagined-unsigned.ipa" Payload)

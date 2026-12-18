@@ -8,4 +8,7 @@
     <preference name="Orientation" value="landscape" />
     <preference name="Fullscreen" value="true" />
     <preference name="DisallowOverscroll" value="true" />
+    <platform name="ios">
+        <preference name="deployment-target" value="27.0" />
+    </platform>
 </widget>
