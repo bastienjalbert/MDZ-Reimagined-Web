@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0" id="com.bastienjalbert.mdzreimaginedweb" version="2.3.9">
+    <name>MDZ+ Reimagined</name>
+    <description>MiniDayZ+ Reimagined</description>
+    <content src="index.html" />
+    <access origin="*" />
+    <allow-navigation href="https://*/*" />
+    <preference name="Orientation" value="landscape" />
+    <preference name="Fullscreen" value="true" />
+    <preference name="DisallowOverscroll" value="true" />
+</widget>
