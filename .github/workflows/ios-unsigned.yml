@@ -65,11 +65,15 @@ jobs:
           fi
           xcodebuild -list -json -project "$PROJECT" > "$RUNNER_TEMP/xcode-project.json"
           SCHEME="$(node -e '
+            const path = require("node:path");
             const p = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
-            const scheme = p.project.schemes.find(s => !s.endsWith("Tests"));
-            if (!scheme) throw new Error("No app scheme found in the Xcode project");
+            const projectName = path.basename(process.argv[2], ".xcodeproj");
+            const schemes = p.project.schemes || [];
+            const scheme = schemes.find(s => s === projectName)
+              || schemes.find(s => !/(^|\s)(Cordova|Tests?)(\s|$)/i.test(s));
+            if (!scheme) throw new Error(`No app scheme found for ${projectName}; schemes: ${schemes.join(", ")}`);
             process.stdout.write(scheme);
-          ' "$RUNNER_TEMP/xcode-project.json")"
+          ' "$RUNNER_TEMP/xcode-project.json" "$PROJECT")"
           xcodebuild \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
@@ -80,7 +84,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
-          APP="$(find "$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)"
+          APP="$(find "$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos" -maxdepth 2 -name '*.app' -print -quit)"
           if [[ -z "$APP" ]]; then
             echo "Xcode did not produce an iOS app"
             exit 1
