@@ -30,7 +30,7 @@ Multiplayer servers run an anti-cheat that compares every player's game files wi
 
 ## Building an iOS IPA
 
-Run [Build unsigned iOS IPA](.github/workflows/ios-unsigned.yml) from the Actions tab. Enter the bundle identifier you will use for signing. The workflow selects and verifies Xcode 26 with the iOS 26 SDK, packages the unchanged web game in a Cordova iOS shell, and uploads `mdz-reimagined-unsigned.ipa` as an artifact. It is unsigned and cannot be installed until you sign it with your Apple development certificate and a matching provisioning profile.
+Run [Build unsigned iOS IPA](.github/workflows/ios-unsigned.yml) from the Actions tab. Enter the bundle identifier you will use for signing. The workflow requires Xcode 27 and the iOS 27 SDK, and targets iOS 27 as its minimum deployment version. It packages the unchanged web game in a Cordova iOS shell and uploads `mdz-reimagined-unsigned.ipa` as an artifact. It is unsigned and cannot be installed until you sign it with your Apple development certificate and a matching provisioning profile.
 
 ## Updating to a new game version
 
