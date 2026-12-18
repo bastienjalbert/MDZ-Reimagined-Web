@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +33,7 @@ jobs:
           fi
       - name: Install Cordova build tools
         run: |
-          npm install --global cordova@12.0.0
+          npm install --global cordova@13.0.0
           cordova create ios-build com.bastienjalbert.mdzreimaginedweb "MDZ+ Reimagined"
       - name: Stage the web game for iOS
         env:
@@ -48,14 +48,20 @@ jobs:
               "com.bastienjalbert.mdzreimaginedweb", process.env.BUNDLE_ID
             ));
             const index = "ios-build/www/index.html";
-            const html = fs.readFileSync(index, "utf8");
+            let html = fs.readFileSync(index, "utf8");
             const jquery = `<script src="jquery-3.4.1.min.js"></script>`;
             if (!html.includes(jquery)) throw new Error("Could not find the game script insertion point");
-            fs.writeFileSync(index, html.replace(jquery, `${jquery}\n<script src="cordova.js"></script>`));
+            const viewport = html.match(/<meta name="viewport" content="([^"]+)"\s*\/?>/i);
+            if (!viewport) throw new Error("Could not find the game viewport configuration");
+            if (!viewport[1].includes("viewport-fit=")) {
+              html = html.replace(viewport[0], viewport[0].replace(viewport[1], `${viewport[1]}, viewport-fit=cover`));
+            }
+            html = html.replace(jquery, `${jquery}\n<script src="cordova.js"></script>`);
+            fs.writeFileSync(index, html);
           '
       - name: Add iOS platform
         working-directory: ios-build
-        run: cordova platform add ios@7.1.1
+        run: cordova platform add ios@8.2.0
       - name: Build unsigned app and package IPA
         run: |
           PROJECT="$(find ios-build/platforms/ios -maxdepth 1 -name '*.xcodeproj' -print -quit)"
