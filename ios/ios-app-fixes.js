@@ -2,8 +2,23 @@
     "use strict";
 
     var RESET_AFTER_RESTORE = "mdz_ios_reset_stick_after_restore";
+    var POSITION_MIGRATED = "mdz_ios_stick_position_migrated";
+    // SID and default from the pinned 2.3.9 game data.
+    var STICK_POS_X_SID = "933127878521211";
+    var DEFAULT_STICK_X = 160;
     var backup = window.MDZBackup;
     if (!backup) throw new Error("MDZBackup must load before the iOS app fixes");
+
+    function normalizeSave(record) {
+        if (!record || typeof record.data !== "string") return false;
+        var state = JSON.parse(record.data);
+        var globals = state && state.events && state.events.vars;
+        if (!globals || !Object.prototype.hasOwnProperty.call(globals, STICK_POS_X_SID)) return false;
+        if (Number(globals[STICK_POS_X_SID]) === DEFAULT_STICK_X) return false;
+        globals[STICK_POS_X_SID] = DEFAULT_STICK_X;
+        record.data = JSON.stringify(state);
+        return true;
+    }
 
     var restoring = !!backup.restoring;
     Object.defineProperty(backup, "restoring", {
@@ -23,30 +38,87 @@
         if (this === window.localStorage && backup.restoring) this.setItem(RESET_AFTER_RESTORE, "1");
     };
 
-    if (window.localStorage.getItem(RESET_AFTER_RESTORE) !== "1") return;
+    var put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+        var db = this.transaction && this.transaction.db;
+        if (backup.restoring && db && db.name === "_C2SaveStates" && this.name === "saves") normalizeSave(value);
+        return arguments.length > 1 ? put.call(this, value, key) : put.call(this, value);
+    };
+
+    function normalizeStoredSaves() {
+        return new Promise(function (resolve, reject) {
+            var request = window.indexedDB.open("_C2SaveStates");
+            request.onerror = function () { reject(request.error || new Error("Could not open game saves")); };
+            request.onsuccess = function () {
+                var db = request.result;
+                if (!db.objectStoreNames.contains("saves")) {
+                    db.close();
+                    resolve();
+                    return;
+                }
+
+                var transaction;
+                try {
+                    transaction = db.transaction("saves", "readwrite");
+                } catch (e) {
+                    db.close();
+                    reject(e);
+                    return;
+                }
+                var cursor;
+                try {
+                    cursor = transaction.objectStore("saves").openCursor();
+                } catch (e) {
+                    db.close();
+                    reject(e);
+                    return;
+                }
+                var failure = null;
+                cursor.onerror = function () { failure = cursor.error || new Error("Could not read game saves"); };
+                cursor.onsuccess = function () {
+                    var item = cursor.result;
+                    if (!item) return;
+                    try {
+                        if (normalizeSave(item.value)) item.update(item.value);
+                        item.continue();
+                    } catch (e) {
+                        failure = e;
+                        transaction.abort();
+                    }
+                };
+                transaction.oncomplete = function () { db.close(); resolve(); };
+                transaction.onerror = transaction.onabort = function () {
+                    db.close();
+                    reject(failure || transaction.error || new Error("Could not update game saves"));
+                };
+            };
+        });
+    }
+
+    if (window.localStorage.getItem(RESET_AFTER_RESTORE) !== "1" &&
+        window.localStorage.getItem(POSITION_MIGRATED) === "1") return;
 
     var timer = window.setInterval(function () {
         var runtime = typeof window.cr_getC2Runtime === "function" ? window.cr_getC2Runtime() : null;
         if (!runtime || !runtime.wa || runtime.wa.name !== "Map" || !runtime.tD) return;
 
-        var stickX = null, stickY = null, deviceYMid = null, deviceY = null;
+        var stickX = null;
         for (var i = 0; i < runtime.tD.length; i++) {
-            var global = runtime.tD[i];
-            if (!global) continue;
-            if (global.name === "stick_pos_X") stickX = global;
-            else if (global.name === "stick_pos_Y") stickY = global;
-            else if (global.name === "user_device_Y_mid") deviceYMid = global;
-            else if (global.name === "user_device_Y") deviceY = global;
+            if (runtime.tD[i] && runtime.tD[i].name === "stick_pos_X") {
+                stickX = runtime.tD[i];
+                break;
+            }
         }
-        if (!stickX || !stickY || !deviceYMid || !deviceY) return;
+        if (!stickX) return;
 
-        var defaultY = Number(deviceYMid.data) + Number(deviceY.data) + 4;
-        if (!isFinite(defaultY) || defaultY <= 0) return;
-
-        // Match the game's built-in stick anchor for this screen size.
-        stickX.data = 160;
-        stickY.data = defaultY;
-        window.localStorage.removeItem(RESET_AFTER_RESTORE);
-        window.clearInterval(timer);
+        stickX.data = DEFAULT_STICK_X;
+        normalizeStoredSaves().then(function () {
+            window.localStorage.setItem(POSITION_MIGRATED, "1");
+            window.localStorage.removeItem(RESET_AFTER_RESTORE);
+            window.clearInterval(timer);
+        }).catch(function (error) {
+            window.console.error("Could not save the default movement stick position:", error);
+            window.clearInterval(timer);
+        });
     }, 500);
 })();
