@@ -78,7 +78,10 @@ jobs:
           '
       - name: Add iOS platform
         working-directory: ios-build
-        run: cordova platform add ios@8.2.0
+        run: |
+          cordova platform add ios@8.2.0
+          cordova plugin add cordova-plugin-file@8.1.3
+          cordova plugin add ../ios/cordova-plugin-mdz-native
       - name: Build unsigned app and package IPA
         run: |
           PROJECT="$(find ios-build/platforms/ios -maxdepth 1 -name '*.xcodeproj' -print -quit)"
@@ -113,6 +116,12 @@ jobs:
             /usr/libexec/PlistBuddy -c 'Add :UIStatusBarHidden bool true' "$PLIST"
           /usr/libexec/PlistBuddy -c 'Set :UIViewControllerBasedStatusBarAppearance false' "$PLIST" 2>/dev/null || \
             /usr/libexec/PlistBuddy -c 'Add :UIViewControllerBasedStatusBarAppearance bool false' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Set :CADisableMinimumFrameDurationOnPhone true' "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c 'Add :CADisableMinimumFrameDurationOnPhone bool true' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Set :UIFileSharingEnabled true' "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c 'Add :UIFileSharingEnabled bool true' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Set :LSSupportsOpeningDocumentsInPlace true' "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c 'Add :LSSupportsOpeningDocumentsInPlace bool true' "$PLIST"
           mkdir -p "$RUNNER_TEMP/unsigned-ipa/Payload"
           ditto "$APP" "$RUNNER_TEMP/unsigned-ipa/Payload/$(basename "$APP")"
           (cd "$RUNNER_TEMP/unsigned-ipa" && /usr/bin/zip -qr "$GITHUB_WORKSPACE/mdz-reimagined-unsigned.ipa" Payload)

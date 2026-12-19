@@ -9,6 +9,20 @@
     var backup = window.MDZBackup;
     if (!backup) throw new Error("MDZBackup must load before the iOS app fixes");
 
+    document.addEventListener("deviceready", function () {
+        var files = window.cordova && window.cordova.file;
+        if (files && files.documentsDirectory) files.dataDirectory = files.documentsDirectory;
+        else window.console.error("Could not expose the iOS Documents folder for save exports");
+
+        if (window.MDZNative && typeof window.MDZNative.configureAudio === "function") {
+            window.MDZNative.configureAudio(function () {}, function (error) {
+                window.console.error("Could not configure iOS game audio:", error);
+            });
+        } else {
+            window.console.error("The iOS native audio plugin is unavailable");
+        }
+    }, false);
+
     function normalizeSave(record) {
         if (!record || typeof record.data !== "string") return false;
         var state = JSON.parse(record.data);

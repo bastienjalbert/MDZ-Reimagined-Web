@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
+        id="cordova-plugin-mdz-native"
+        version="1.0.0">
+    <name>MDZ Native iOS Settings</name>
+    <js-module src="www/MDZNative.js" name="MDZNative">
+        <clobbers target="window.MDZNative" />
+    </js-module>
+    <platform name="ios">
+        <config-file target="config.xml" parent="/*">
+            <feature name="MDZNative">
+                <param name="ios-package" value="MDZNative" />
+            </feature>
+        </config-file>
+        <source-file src="src/ios/MDZNative.m" />
+        <framework src="AVFoundation.framework" />
+    </platform>
+</plugin>

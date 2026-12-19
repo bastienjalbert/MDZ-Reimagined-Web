@@ -30,7 +30,9 @@ Multiplayer servers run an anti-cheat that compares every player's game files wi
 
 ## Building an iOS IPA
 
-Run [Build unsigned iOS IPA](.github/workflows/ios-unsigned.yml) from the Actions tab. Enter the bundle identifier you will use for signing. The workflow requires Xcode 27 and the iOS 27 SDK, and targets iOS 27 as its minimum deployment version. It packages the unchanged web game in a full-screen Cordova iOS shell, hides the status bar, normalizes the movement pad's horizontal anchor in existing saves and restored backups, and uploads `mdz-reimagined-unsigned.ipa` as an artifact. iOS controls Game Mode automatically; apps cannot force it or hide system Live Activities in the Dynamic Island. The IPA is unsigned and cannot be installed until you sign it with your Apple development certificate and a matching provisioning profile.
+Run [Build unsigned iOS IPA](.github/workflows/ios-unsigned.yml) from the Actions tab. Enter the bundle identifier you will use for signing. The workflow requires Xcode 27 and the iOS 27 SDK, and targets iOS 27 as its minimum deployment version. It packages the unchanged web game in a full-screen Cordova iOS shell, hides the status bar, permits higher refresh rates on ProMotion iPhones, and configures game audio to play in silent mode. It also normalizes the movement pad's horizontal anchor in existing saves and restored backups. Save exports are written to the app's Documents folder, visible under **On My iPhone** in Files. The workflow uploads `mdz-reimagined-unsigned.ipa` as an artifact. iOS controls Game Mode automatically; apps cannot force it or hide system Live Activities in the Dynamic Island. The IPA is unsigned and cannot be installed until you sign it with your Apple development certificate and a matching provisioning profile.
+
+Installing an update with the same bundle identifier and signing identity normally preserves the app's local saves. Deleting the app before reinstalling removes its local data, so export a backup first whenever possible.
 
 ## Updating to a new game version
 
