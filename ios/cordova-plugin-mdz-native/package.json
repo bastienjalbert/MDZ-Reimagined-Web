@@ -1,0 +1,11 @@
+{
+  "name": "cordova-plugin-mdz-native",
+  "version": "1.0.0",
+  "description": "Native iOS audio configuration for MDZ+ Reimagined",
+  "cordova": {
+    "id": "cordova-plugin-mdz-native",
+    "platforms": [
+      "ios"
+    ]
+  }
+}
