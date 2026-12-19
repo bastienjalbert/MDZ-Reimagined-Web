@@ -80,7 +80,11 @@ jobs:
         working-directory: ios-build
         run: |
           cordova platform add ios@8.2.0
-          cordova plugin add cordova-plugin-file@8.1.3
+          FILE_PLUGIN_ARCHIVE="$(npm pack cordova-plugin-file@8.1.3 --pack-destination "$RUNNER_TEMP" --silent)"
+          mkdir "$RUNNER_TEMP/cordova-plugin-file"
+          tar -xzf "$RUNNER_TEMP/$FILE_PLUGIN_ARCHIVE" -C "$RUNNER_TEMP/cordova-plugin-file" --strip-components=1
+          node ../tools/patch-ios-cordova-file.cjs "$RUNNER_TEMP/cordova-plugin-file"
+          cordova plugin add "$RUNNER_TEMP/cordova-plugin-file"
           cordova plugin add ../ios/cordova-plugin-mdz-native
       - name: Build unsigned app and package IPA
         run: |
